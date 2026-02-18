@@ -1,0 +1,97 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1770314348527,
+      "tag": "0000_dashing_elektra",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1770314401253,
+      "tag": "0001_young_weapon_omega",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1770321326023,
+      "tag": "0002_polite_ken_ellis",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1770338604575,
+      "tag": "0003_naive_galactus",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1770340007675,
+      "tag": "0004_abandoned_the_twelve",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1770898615253,
+      "tag": "0005_swift_puck",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1770899870781,
+      "tag": "0006_common_zodiak",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1770994599588,
+      "tag": "0007_hard_famine",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1771013298969,
+      "tag": "0008_foamy_invisible_woman",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1771205682779,
+      "tag": "0009_overrated_monster_badoon",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1771214550481,
+      "tag": "0010_blue_mongu",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1771215004226,
+      "tag": "0011_luxuriant_hellion",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "5",
+      "when": 1771338320143,
+      "tag": "0012_harsh_ricochet",
+      "breakpoints": true
+    }
+  ]
+}
