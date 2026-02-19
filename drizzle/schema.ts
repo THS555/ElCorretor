@@ -1,4 +1,4 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, decimal, tinyint, bigint } from "drizzle-orm/mysql-core";
+import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, decimal, tinyint, bigint, index } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -54,7 +54,12 @@ export const properties = mysqlTable("properties", {
   acceptsFinancing: int("acceptsFinancing").default(0),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (table) => ({
+  userIdIdx: index("user_id_idx").on(table.userId),
+  cityIdx: index("city_idx").on(table.city),
+  typeIdx: index("type_idx").on(table.type),
+  statusIdx: index("status_idx").on(table.status),
+}));
 
 export type Property = typeof properties.$inferSelect;
 export type InsertProperty = typeof properties.$inferInsert;
@@ -102,7 +107,12 @@ export const leads = mysqlTable("leads", {
   houseCommission: decimal("houseCommission", { precision: 12, scale: 2 }), // Comissão da casa (calculado)
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (table) => ({
+  userIdIdx: index("lead_user_id_idx").on(table.userId),
+  cityIdx: index("lead_city_idx").on(table.city),
+  statusIdx: index("lead_status_idx").on(table.status),
+  propertyTypeIdx: index("lead_property_type_idx").on(table.propertyType),
+}));
 
 export type Lead = typeof leads.$inferSelect;
 export type InsertLead = typeof leads.$inferInsert;
@@ -212,7 +222,12 @@ export const scrapedProperties = mysqlTable("scraped_properties", {
   sourceName: varchar("sourceName", { length: 128 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (table) => ({
+  userIdIdx: index("scraped_user_id_idx").on(table.userId),
+  cityIdx: index("scraped_city_idx").on(table.city),
+  statusIdx: index("scraped_status_idx").on(table.status),
+  typeIdx: index("scraped_type_idx").on(table.type),
+}));
 
 export type ScrapedProperty = typeof scrapedProperties.$inferSelect;
 export type InsertScrapedProperty = typeof scrapedProperties.$inferInsert;

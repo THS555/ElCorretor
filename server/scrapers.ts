@@ -36,11 +36,12 @@ export async function scrapeCustomSite(
 ): Promise<ScrapedProperty[]> {
   try {
     const response = await axios.get(url, {
-      timeout: 20000,
+      timeout: 30000,
       headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
         "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
+        "Referer": "https://www.google.com/",
       },
     });
 
@@ -51,17 +52,18 @@ export async function scrapeCustomSite(
       try {
         const $el = $(element);
 
-        // Estratégia de extração multi-nível
-        const title = $el.find("h1, h2, h3, .title, .titulo, [data-title], a.card-title").text().trim();
-        const priceText = $el.find(".price, .valor, .preco, [data-price]").text().trim();
-        const address = $el.find(".address, .endereco, .location, .localizacao, [data-address]").text().trim();
+        // Estratégia de extração multi-nível e flexível
+        const title = $el.find("h1, h2, h3, .title, .titulo, [data-title], a.card-title, .property-name").first().text().trim();
+        const priceText = $el.find(".price, .valor, .preco, [data-price], .item-price, .amount").text().trim();
+        const address = $el.find(".address, .endereco, .location, .localizacao, [data-address], .property-address").text().trim();
 
-        // Tentar extrair atributos específicos
-        const bedroomsText = $el.find(".bedrooms, .quartos, .dormitorios, [data-bedrooms]").text().trim();
-        const areaText = $el.find(".area, .tamanho, .m2, [data-area]").text().trim();
+        // Tentar extrair atributos específicos com seletores mais variados
+        const bedroomsText = $el.find(".bedrooms, .quartos, .dormitorios, [data-bedrooms], .item-rooms").text().trim();
+        const areaText = $el.find(".area, .tamanho, .m2, [data-area], .item-area").text().trim();
 
-        const priceMatch = priceText.match(/[\d.,]+/);
-        const price = priceMatch ? parseInt(priceMatch[0].replace(/\D/g, ""), 10) : 0;
+        // Limpeza de preço (lidando com R$, pontos e vírgulas)
+        const priceMatch = priceText.replace(/\./g, '').match(/\d+/);
+        const price = priceMatch ? parseInt(priceMatch[0], 10) : 0;
 
         const bedroomsMatch = bedroomsText.match(/\d+/);
         const bedrooms = bedroomsMatch ? parseInt(bedroomsMatch[0], 10) : undefined;
@@ -88,7 +90,7 @@ export async function scrapeCustomSite(
             bedrooms,
             area,
             sourceUrl,
-            imageUrl: $el.find("img").attr("src") || $el.find("img").attr("data-src"),
+            imageUrl: $el.find("img").attr("src") || $el.find("img").attr("data-src") || $el.find("img").attr("data-original"),
           });
         }
       } catch (error) {

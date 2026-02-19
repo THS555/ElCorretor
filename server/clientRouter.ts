@@ -173,8 +173,12 @@ export const clientRouter = router({
 
   getVGV: protectedProcedure.query(async ({ ctx }) => {
     const db = await getDb();
-    if (!db) return { clients: [], totals: { totalLandValue: 0, totalHouseValue: 0, totalLandCommission: 0, totalHouseCommission: 0, totalVGV: 0, totalCommission: 0 } };
+    if (!db) return {
+      clients: [],
+      totals: { totalLandValue: 0, totalHouseValue: 0, totalLandCommission: 0, totalHouseCommission: 0, totalVGV: 0, totalCommission: 0 }
+    };
 
+    // Obter lista de clientes para exibição
     const clients = await db
       .select({
         id: leads.id,
@@ -198,19 +202,28 @@ export const clientRouter = router({
       )
       .orderBy(desc(leads.createdAt));
 
-    // Calcular totais
-    const totals = clients.reduce(
-      (acc, client) => {
-        acc.totalLandValue += client.landValue || 0;
-        acc.totalHouseValue += client.houseValue || 0;
-        const landComm = typeof client.landCommission === 'string' ? parseFloat(client.landCommission) : (client.landCommission || 0);
-        const houseComm = typeof client.houseCommission === 'string' ? parseFloat(client.houseCommission) : (client.houseCommission || 0);
-        acc.totalLandCommission += landComm;
-        acc.totalHouseCommission += houseComm;
-        return acc;
-      },
-      { totalLandValue: 0, totalHouseValue: 0, totalLandCommission: 0, totalHouseCommission: 0 }
-    );
+    // Calcular totais usando agregados SQL para maior eficiência
+    const [totalsResult] = await db
+      .select({
+        totalLandValue: sql<number>`SUM(IFNULL(${leads.landValue}, 0))`,
+        totalHouseValue: sql<number>`SUM(IFNULL(${leads.houseValue}, 0))`,
+        totalLandCommission: sql<number>`SUM(IFNULL(${leads.landCommission}, 0))`,
+        totalHouseCommission: sql<number>`SUM(IFNULL(${leads.houseCommission}, 0))`,
+      })
+      .from(leads)
+      .where(
+        and(
+          eq(leads.userId, ctx.user.id),
+          sql`(${leads.landValue} IS NOT NULL AND ${leads.landValue} > 0) OR (${leads.houseValue} IS NOT NULL AND ${leads.houseValue} > 0)`
+        )
+      );
+
+    const totals = {
+      totalLandValue: Number(totalsResult.totalLandValue || 0),
+      totalHouseValue: Number(totalsResult.totalHouseValue || 0),
+      totalLandCommission: Number(totalsResult.totalLandCommission || 0),
+      totalHouseCommission: Number(totalsResult.totalHouseCommission || 0),
+    };
 
     return {
       clients,
@@ -226,14 +239,14 @@ export const clientRouter = router({
     const db = await getDb();
     if (!db) return { monthly: [], quarterly: [], yearly: [] };
 
-    const sales = await db
+    // Query para dados mensais
+    const monthly = await db
       .select({
-        id: leads.id,
-        landValue: leads.landValue,
-        houseValue: leads.houseValue,
-        landCommission: leads.landCommission,
-        houseCommission: leads.houseCommission,
-        createdAt: leads.createdAt,
+        label: sql<string>`DATE_FORMAT(${leads.createdAt}, '%Y-%m')`,
+        vgv: sql<number>`SUM(IFNULL(${leads.landValue}, 0) + IFNULL(${leads.houseValue}, 0))`,
+        commission: sql<number>`SUM(IFNULL(${leads.landCommission}, 0) + IFNULL(${leads.houseCommission}, 0))`,
+        landComm: sql<number>`SUM(IFNULL(${leads.landCommission}, 0))`,
+        houseComm: sql<number>`SUM(IFNULL(${leads.houseCommission}, 0))`,
       })
       .from(leads)
       .where(
@@ -241,43 +254,53 @@ export const clientRouter = router({
           eq(leads.userId, ctx.user.id),
           sql`(${leads.landValue} IS NOT NULL AND ${leads.landValue} > 0) OR (${leads.houseValue} IS NOT NULL AND ${leads.houseValue} > 0)`
         )
-      );
+      )
+      .groupBy(sql`DATE_FORMAT(${leads.createdAt}, '%Y-%m')`)
+      .orderBy(sql`DATE_FORMAT(${leads.createdAt}, '%Y-%m')`);
 
-    const groupByTime = (data: any[]) => {
-      const stats: any = { monthly: {}, quarterly: {}, yearly: {} };
+    // Query para dados trimestrais
+    const quarterly = await db
+      .select({
+        label: sql<string>`CONCAT(YEAR(${leads.createdAt}), '-Q', QUARTER(${leads.createdAt}))`,
+        vgv: sql<number>`SUM(IFNULL(${leads.landValue}, 0) + IFNULL(${leads.houseValue}, 0))`,
+        commission: sql<number>`SUM(IFNULL(${leads.landCommission}, 0) + IFNULL(${leads.houseCommission}, 0))`,
+        landComm: sql<number>`SUM(IFNULL(${leads.landCommission}, 0))`,
+        houseComm: sql<number>`SUM(IFNULL(${leads.houseCommission}, 0))`,
+      })
+      .from(leads)
+      .where(
+        and(
+          eq(leads.userId, ctx.user.id),
+          sql`(${leads.landValue} IS NOT NULL AND ${leads.landValue} > 0) OR (${leads.houseValue} IS NOT NULL AND ${leads.houseValue} > 0)`
+        )
+      )
+      .groupBy(sql`YEAR(${leads.createdAt}), QUARTER(${leads.createdAt})`)
+      .orderBy(sql`YEAR(${leads.createdAt}), QUARTER(${leads.createdAt})`);
 
-      data.forEach(sale => {
-        const date = new Date(sale.createdAt);
-        const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-        const quarter = `${date.getFullYear()}-Q${Math.floor(date.getMonth() / 3) + 1}`;
-        const year = `${date.getFullYear()}`;
+    // Query para dados anuais
+    const yearly = await db
+      .select({
+        label: sql<string>`CAST(YEAR(${leads.createdAt}) AS CHAR)`,
+        vgv: sql<number>`SUM(IFNULL(${leads.landValue}, 0) + IFNULL(${leads.houseValue}, 0))`,
+        commission: sql<number>`SUM(IFNULL(${leads.landCommission}, 0) + IFNULL(${leads.houseCommission}, 0))`,
+        landComm: sql<number>`SUM(IFNULL(${leads.landCommission}, 0))`,
+        houseComm: sql<number>`SUM(IFNULL(${leads.houseCommission}, 0))`,
+      })
+      .from(leads)
+      .where(
+        and(
+          eq(leads.userId, ctx.user.id),
+          sql`(${leads.landValue} IS NOT NULL AND ${leads.landValue} > 0) OR (${leads.houseValue} IS NOT NULL AND ${leads.houseValue} > 0)`
+        )
+      )
+      .groupBy(sql`YEAR(${leads.createdAt})`)
+      .orderBy(sql`YEAR(${leads.createdAt})`);
 
-        const landComm = typeof sale.landCommission === 'string' ? parseFloat(sale.landCommission) : (sale.landCommission || 0);
-        const houseComm = typeof sale.houseCommission === 'string' ? parseFloat(sale.houseCommission) : (sale.houseCommission || 0);
-        const totalVGV = (sale.landValue || 0) + (sale.houseValue || 0);
-        const totalComm = landComm + houseComm;
-
-        const update = (obj: any, key: string) => {
-          if (!obj[key]) obj[key] = { label: key, vgv: 0, commission: 0, landComm: 0, houseComm: 0 };
-          obj[key].vgv += totalVGV;
-          obj[key].commission += totalComm;
-          obj[key].landComm += landComm;
-          obj[key].houseComm += houseComm;
-        };
-
-        update(stats.monthly, month);
-        update(stats.quarterly, quarter);
-        update(stats.yearly, year);
-      });
-
-      return {
-        monthly: Object.values(stats.monthly).sort((a: any, b: any) => a.label.localeCompare(b.label)),
-        quarterly: Object.values(stats.quarterly).sort((a: any, b: any) => a.label.localeCompare(b.label)),
-        yearly: Object.values(stats.yearly).sort((a: any, b: any) => a.label.localeCompare(b.label)),
-      };
+    return {
+      monthly: monthly.map(i => ({ ...i, vgv: Number(i.vgv), commission: Number(i.commission), landComm: Number(i.landComm), houseComm: Number(i.houseComm) })),
+      quarterly: quarterly.map(i => ({ ...i, vgv: Number(i.vgv), commission: Number(i.commission), landComm: Number(i.landComm), houseComm: Number(i.houseComm) })),
+      yearly: yearly.map(i => ({ ...i, vgv: Number(i.vgv), commission: Number(i.commission), landComm: Number(i.landComm), houseComm: Number(i.houseComm) }))
     };
-
-    return groupByTime(sales);
   }),
 
   getLeadPredictions: protectedProcedure.query(async ({ ctx }) => {
